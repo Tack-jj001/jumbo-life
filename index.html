@@ -616,7 +616,6 @@ async function loadCatalog(){
   const app=A.getApps().length?A.getApp():A.initializeApp(FB_CONFIG);const db=F.getFirestore(app);
   const [ps,cs]=await Promise.all([F.getDocs(F.collection(db,"products")),F.getDocs(F.collection(db,"clips"))]);
   const prods=ps.docs.map(d=>Object.assign({},d.data(),{id:d.id})).filter(p=>p.show!==false&&typeof p.name==="string"&&p.name&&p.tr>0&&p.cod>0).sort((a,b)=>(a.sort||0)-(b.sort||0));
-  if(!prods.length)return false;
   const need=new Set();prods.forEach(p=>(Array.isArray(p.imgs)?p.imgs:[]).forEach(k=>{if(!String(k).startsWith("builtin:"))need.add(String(k))}));
   const got={};
   await Promise.all([...need].map(async k=>{try{const x=await F.getDoc(F.doc(db,"images",k));const d=x.exists()?x.data().d:null;if(typeof d==="string"&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d))got[k]=d}catch(e){}}));
@@ -625,9 +624,12 @@ async function loadCatalog(){
    const cols=(Array.isArray(p.colors)?p.colors:[]).filter(c=>c&&typeof c.n==="string"&&c.n).map(c=>({n:c.n,c:okColor(c.c),ok:!!c.ok}));
    return {id:p.id,name:p.name,desc:String(p.desc||""),tr:Math.round(p.tr),cod:Math.round(p.cod),img:g[0]||"green",gallery:g.length?g:["green"],colors:cols.length?cols:[{n:"มาตรฐาน",c:"#cccccc",ok:true}]}});
   const cl=cs.docs.map(d=>d.data()).filter(c=>c&&typeof c.t==="string"&&/^[\w-]{11}$/.test(c.yt||"")).sort((a,b)=>(a.sort||0)-(b.sort||0));
+  // each part falls back to the built-in one until the shop adds its own in the admin
+  const bl=cl.filter(c=>c.g==="blend").map(c=>({t:c.t,yt:c.yt})),ht=cl.filter(c=>c.g==="howto").map(c=>({t:c.t,yt:c.yt}));
+  if(bl.length)CLIPS.splice(0,CLIPS.length,...bl);
+  if(ht.length)HOWTO.splice(0,HOWTO.length,...ht);
+  if(!list.length){if(bl.length||ht.length)renderClips();return bl.length>0||ht.length>0}
   PRODUCTS.splice(0,PRODUCTS.length,...list);
-  CLIPS.splice(0,CLIPS.length,...cl.filter(c=>c.g==="blend").map(c=>({t:c.t,yt:c.yt})));
-  HOWTO.splice(0,HOWTO.length,...cl.filter(c=>c.g==="howto").map(c=>({t:c.t,yt:c.yt})));
   LIVE=true;st.cart=st.cart.filter(l=>P(l.id));save();
   renderProducts();renderClips();renderHero();sync();if(openSheet&&openSheet.id==="pSheet"){if(P(pv.id))renderP();else hide()}
   return true;
