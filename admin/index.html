@@ -267,6 +267,8 @@ main{padding:18px 16px 110px}
    <div class="field"><label class="lbl" for="lP">รหัสผ่าน</label><input id="lP" type="password" disabled autocomplete="current-password" placeholder="ของจริงจะกรอกตรงนี้"></div>
    <div class="hint" id="lHint"><svg class="i s"><use href="#i-lock"/></svg><span>ในหน้าตัวอย่างนี้ช่องกรอกถูกปิดไว้ ไม่ต้องใส่รหัสจริง กดปุ่มด้านล่างเพื่อดูหลังร้านได้เลย</span></div>
    <div class="err" id="lErr" role="alert" style="margin:-4px 0 12px"></div><button class="btn wide" type="submit" id="enter">เข้าดูตัวอย่าง</button>
+   <button class="btn wide ghost" type="button" id="forgot" style="display:none;margin-top:10px">ลืมรหัสผ่าน</button>
+   <div class="muted" id="lOk" role="status" style="margin-top:10px;font-size:14px"></div>
   </form>
  </div>
 </section>
@@ -682,12 +684,26 @@ function listen(m){const F=m.F;unsubs.forEach(u=>u());S.err="";
    S.clips=snap.docs.map(d=>{const x=d.data();return {id:d.id,g:x.g==="howto"?"howto":"blend",t:x.t||"",yt:x.yt||"",sort:x.sort||0,cover:null}}).sort((a,b)=>a.sort-b.sort);
    S.loaded.clips=true;if(S.tab==="clip"&&!$("#ov").classList.contains("open"))render()},fail)];
 }
+function loginMsg(c){c=String(c||"");
+ if(c==="auth/invalid-email")return "รูปแบบอีเมลไม่ถูกต้อง ตรวจว่าพิมพ์ครบและไม่มีช่องว่าง";
+ if(c==="auth/too-many-requests")return "ลองผิดหลายครั้งเกินไป ระบบล็อกไว้ชั่วคราว รอสักครู่ หรือกดลืมรหัสผ่าน";
+ if(c==="auth/network-request-failed")return "เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง";
+ if(c==="auth/user-disabled")return "บัญชีนี้ถูกปิดใช้งานใน Firebase";
+ if(c==="auth/unauthorized-domain"||c==="auth/operation-not-allowed")return "เว็บนี้ยังไม่ได้รับอนุญาตให้ล็อกอินใน Firebase";
+ return "อีเมลหรือรหัสผ่านไม่ตรงกับที่ตั้งไว้ ถ้าจำรหัสไม่ได้ กดลืมรหัสผ่าน";}
 if(LIVE){
  $("#note").remove();$("#lHint").remove();$("#lE").disabled=false;$("#lP").disabled=false;$("#lE").placeholder="อีเมลของร้าน";$("#lP").placeholder="";$("#enter").textContent="เข้าสู่ระบบ";
  $("#lform").onsubmit=async e=>{e.preventDefault();const em=$("#lE").value.trim(),pw=$("#lP").value,er=$("#lErr");
   if(!em||!pw){er.textContent="กรอกอีเมลและรหัสผ่าน";return}er.textContent="";const b=$("#enter");b.disabled=true;b.textContent="กำลังเข้าสู่ระบบ...";
-  try{const m=await fb();await m.Au.signInWithEmailAndPassword(m.auth,em,pw);$("#lP").value=""}catch(x){console.warn(x);er.textContent="เข้าสู่ระบบไม่สำเร็จ ตรวจอีเมลและรหัสผ่านอีกครั้ง"}
+  $("#lOk").textContent="";let m=null;try{m=await fb()}catch(x){console.warn(x);er.textContent="โหลดระบบล็อกอินไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่";b.disabled=false;b.textContent="เข้าสู่ระบบ";return}
+  try{await m.Au.signInWithEmailAndPassword(m.auth,em,pw);$("#lP").value=""}catch(x){console.warn(x);er.textContent=loginMsg(x&&x.code)}
   b.disabled=false;b.textContent="เข้าสู่ระบบ"};
+ $("#forgot").style.display="";
+ $("#forgot").onclick=async()=>{const em=$("#lE").value.trim(),er=$("#lErr"),ok=$("#lOk"),f=$("#forgot");ok.textContent="";
+  if(!em){er.textContent="พิมพ์อีเมลของร้านในช่องอีเมลก่อน แล้วกดลืมรหัสผ่าน";$("#lE").focus();return}er.textContent="";f.disabled=true;
+  try{const m=await fb();m.auth.languageCode="th";await m.Au.sendPasswordResetEmail(m.auth,em);ok.textContent="ถ้าอีเมลนี้เป็นบัญชีของร้าน จะมีอีเมลตั้งรหัสใหม่ส่งไปภายในไม่กี่นาที ดูในกล่องจดหมายและจดหมายขยะด้วย"}
+  catch(x){console.warn(x);er.textContent=String(x&&x.code)==="auth/invalid-email"?loginMsg(x.code):"ส่งอีเมลตั้งรหัสใหม่ไม่ได้ ลองอีกครั้ง"}
+  f.disabled=false};
  $("#logout").onclick=()=>fb().then(m=>m.Au.signOut(m.auth));
  fb().then(m=>m.Au.onAuthStateChanged(m.auth,u=>{if(u){listen(m);showApp()}else{unsubs.forEach(f=>f());unsubs=[];S.orders=[];S.products=[];S.clips=[];S.loaded={orders:false,products:false,clips:false};showLogin()}}))
   .catch(e=>{console.warn(e);$("#lErr").textContent="โหลดระบบไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วเปิดหน้าใหม่"});
